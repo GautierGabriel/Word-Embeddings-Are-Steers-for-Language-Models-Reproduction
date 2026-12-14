@@ -255,10 +255,34 @@
 \end{frame}
 
 \begin{frame}[t]{Discussion}
-    \centering
-    \vfill
-    \large \textit{Placeholder: discussion and limitations}
-    \vfill
+    \small
+    \begin{itemize}
+        \setlength{\itemsep}{0.3cm}
+        \item \textbf{Motivation:} simple, adjustable style control
+            while keeping the backbone frozen.
+        \item \textbf{Evidence:} the paper competes with heavier baselines.
+            Our runs confirm sentiment steering on Qwen2.5 and Ministral~3.
+        \item \textbf{Trade-off:} the paper's $|k|=5$ causes strong repetition
+            in our runs. Classifier scores can overstate steering quality.
+    \end{itemize}
+
+    \medskip
+    \alert{We are convinced by the steering effect, but only partly by its practical value.}
+\end{frame}
+
+\begin{frame}[t]{Limitations and next steps}
+    \small
+    \begin{itemize}
+        \setlength{\itemsep}{0.2cm}
+        \item \textbf{Scale:} the paper tests up to 7B, our reproduction up to 8B.
+            Larger scales remain untested.
+        \item \textbf{Capabilities:} neither evaluation establishes preservation
+            of reasoning or factual QA under steering.
+        \item \textbf{Missing comparison:} output-layer LoRA with the same
+            $\pm$ training and matched budgets.
+        \item \textbf{Our limits:} 50 prompts with 2 outputs each, one seed,
+            local classifiers. Finer $k$ tuning and harder toxicity prompts are needed.
+    \end{itemize}
 \end{frame}
 
 \end{document}
