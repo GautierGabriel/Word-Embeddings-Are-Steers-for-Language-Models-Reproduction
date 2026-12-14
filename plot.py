@@ -133,6 +133,17 @@ def save(fig, path):
     fig.savefig(path.with_suffix(".png"), dpi=300, bbox_inches="tight", pad_inches=0.08)
     plt.close(fig)
 
+def baseline(task):
+    zoom = task == "toxicity"
+    fig, axs = plt.subplots(1, 2, figsize=(9, 3.65), layout="constrained")
+    for ax, m in zip(axs, MODELS):
+        axes(ax, "Positive generations" if task == "sentiment" else "Flagged as toxic", zoom)
+        line(ax, task, m, label="LM-Steer", color=COLORS[m], second=False, zoom=zoom)
+        line(ax, task, f"{m}_swb", label="Soft blacklist", color="#86898f", second=True, zoom=zoom)
+        ax.set_title(LABELS[m], fontsize=12)
+        ax.legend(loc="upper left" if task == "sentiment" else "upper right", fontsize=9.5)
+    save(fig, FIGURES / f"baseline_{task}")
+
 
 def main():
     FIGURES.mkdir(exist_ok=True)
@@ -167,6 +178,8 @@ def main():
             line(ax, "toxicity", m, field=field)
         ax.legend(loc="upper right", fontsize=9)
     save(fig, FIGURES / "toxicity_by_prompt")
+    baseline("sentiment")
+    baseline("toxicity")
 
 
 if __name__ == "__main__":

@@ -23,9 +23,12 @@ DEVICE = "cuda"
 class LMSteer(nn.Module):
     """Linear weight stores W. For row-major data F.linear computes h @ W.T."""
 
-    def __init__(self, hidden_dim):
+    def __init__(self, hidden_dim, mode="matrix"):
         super().__init__()
-        self.W = nn.Linear(hidden_dim, hidden_dim, bias=False, dtype=torch.float32)
+        assert mode in ("matrix", "vector")
+        self.mode = mode
+        in_dim = hidden_dim if mode == "matrix" else 1
+        self.W = nn.Linear(in_dim, hidden_dim, bias=False, dtype=torch.float32)
         nn.init.zeros_(self.W.weight)
 
     def forward(self, h, eps):
@@ -34,10 +37,11 @@ class LMSteer(nn.Module):
         if torch.is_tensor(eps):
             eps = eps.reshape(*eps.shape, *([1] * (h.ndim - eps.ndim)))
         x = h.float()
-        return (x + eps * self.W(x)).to(h.dtype)
+        inp = x if self.mode == "matrix" else x.new_ones(*x.shape[:-1], 1)
+        return (x + eps * self.W(inp)).to(h.dtype)
 
 
-def load_model(key):
+def load_model(key, mode="matrix"):
     name, rev = MODELS[key]
     tok = AutoTokenizer.from_pretrained(name, revision=rev)
     if key == "ministral":
@@ -60,7 +64,7 @@ def load_model(key):
     assert (vocab, d) == (cfg.vocab_size, cfg.hidden_size)
     assert head.weight.dtype == torch.bfloat16 and head.bias is None
     assert not any(p.requires_grad for p in model.parameters())
-    steer = LMSteer(d).to(DEVICE)
+    steer = LMSteer(d, mode).to(DEVICE)
     return tok, model, backbone, head, steer
 
 
@@ -218,12 +222,13 @@ def generate(folder, networks, prompts, steps):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("model", choices=MODELS)
+    parser.add_argument("--mode", choices=["matrix", "vector"], default="matrix")
     args = parser.parse_args()
     torch.manual_seed(SEED)
-    networks = load_model(args.model)
+    networks = load_model(args.model, args.mode)
     for task, checkpoints in CHECKPOINTS.items():
         data = json.loads((RUNS / f"{task}.json").read_text())
-        folder = RUNS / task / args.model
+        folder = RUNS / task / (args.model + ("_swb" if args.mode == "vector" else ""))
         folder.mkdir(exist_ok=True, parents=True)
         train(folder, networks, data, checkpoints)
         for step in checkpoints:
