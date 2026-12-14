@@ -1,0 +1,236 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,booktabs,graphicx,xcolor,hyperref}
+\usepackage[font=small]{caption}
+\usepackage{subcaption}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+\setlength{\parskip}{3pt}
+
+\title{\textbf{Word Embeddings Are Steers for Language Models}\\
+\large Reproducing LM-Steer (Han et al., ACL 2024) on recent open LLMs}
+\author{\todo{Names of the group members} \\ M2 IASD -- LLM course project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+LM-Steer steers the style of a frozen language model by applying a learned linear map $(I+\epsilon W)$
+to its output word embeddings. The scalar $\epsilon$ acts as a knob for the polarity and intensity of
+the style. The paper evaluates the method on GPT-2, Pythia, GPT-J and Llama-2. We re-implement it and
+apply it to two more recent base models, Qwen2.5-1.5B and Ministral-3-8B, on sentiment control and
+toxicity. Steering transfers to both models: sentiment moves monotonically with $\epsilon$, and the
+models can be pushed strongly towards toxicity. With the paper's default unit
+$\epsilon_0=10^{-3}$, however, the usable range is narrow. At $|\epsilon|=5\epsilon_0$ (the value the
+paper recommends), up to 86\% of the generations degenerate into repetitions, and the effect is worse
+for the larger model.
+\end{abstract}
+
+%=====================================================================
+\section{The paper}
+
+\paragraph{Problem.} Controlling the \emph{style} of a pretrained LM (sentiment, toxicity, \dots)
+usually relies on one of three approaches. Fine-tuning, full or parameter-efficient like LoRA, is costly
+and gives a fixed behaviour. Classifier-guided decoding (PPLM, GeDi, DExperts, MuCoLa) is slow and
+depends on an external classifier. Prompting is not always reliable. The paper asks whether something
+much simpler suffices.
+
+\paragraph{Key observation.} A causal LM computes
+$P(v\mid\mathbf c)\propto\exp(\mathbf c^\top\mathbf e_v)$, where $\mathbf c$ is the last hidden state
+and $\mathbf e_v$ the \emph{output} embedding of token $v$. Theorem~1 states that, under an HMM
+model of text whose state representation contains a ``condition'' component and satisfies some
+orthogonality and independence assumptions, \emph{shifting the generation style is equivalent to a
+linear transformation of the output embedding space}.
+
+\paragraph{Method.} LM-Steer replaces every output embedding by
+\begin{equation}
+\mathbf e'_v=(I+\epsilon W)\,\mathbf e_v,\qquad W\in\mathbb R^{d\times d},
+\end{equation}
+and keeps the LM frozen. $W$ is learned by maximum likelihood: positive texts are fitted by
+$P_{+\epsilon_0W}$ and negative texts by $P_{-\epsilon_0W}$, with $\epsilon_0=10^{-3}$. At inference
+the user picks $\epsilon=k\,\epsilon_0$. The sign of $k$ selects the polarity and $|k|$ the intensity;
+the paper uses $k=\pm5$. Since $\mathbf c^\top(I+\epsilon W)\mathbf e_v=(\mathbf c+\epsilon
+W^\top\mathbf c)^\top\mathbf e_v$, the method is implemented as a transformation of the last hidden
+state just before the \texttt{lm\_head}.
+
+\paragraph{Claims.} (i)~On detoxification and sentiment control, LM-Steer matches or beats heavier
+baselines (DExperts, GeDi, LoRA, \dots) with about 0.2\% of the LM's parameters.
+(ii)~It gives continuous control (scaling $\epsilon$) and compositional control ($\epsilon_1W_1+\epsilon_2W_2$).
+(iii)~It is data-efficient. (iv)~$W$ is interpretable. (v)~It transfers across LMs through a linear map
+between embedding spaces. The paper also shows that a ``soft word blacklist'' (a global logit bias) is
+strictly less expressive, because its effect cannot depend on the context.
+
+%=====================================================================
+\section{Our implementation}
+
+We wrote our own implementation in PyTorch/HuggingFace, without the official code
+(\texttt{experiment.py}).
+
+\paragraph{Models.} Two recent base (non-instruct) models that the paper does not study:
+\textbf{Qwen2.5-1.5B} ($d=1536$, so $W$ has 2.4M parameters, 0.15\% of the model) and
+\textbf{Ministral-3-8B-Base} ($d=\todo{4096?}$, so $W$ has \todo{16.8M?} parameters). Both are loaded
+in bfloat16, frozen, with pinned revisions. Ministral~3 is shipped as a multimodal model; we only use
+its language backbone.
+
+\paragraph{Steer.} $W$ is a bias-free linear layer kept in float32. It is applied as
+$\mathbf h\mapsto\mathbf h+\epsilon\,W\mathbf h$ to the final hidden states, before the frozen
+\texttt{lm\_head}. At generation time this is done with a forward pre-hook on the head; we check that
+the hook is called once per generated token.
+
+\paragraph{Training.} The LM is frozen and the steer only acts after the last layer. The backbone's hidden
+states are therefore computed \emph{once} for the whole training set and cached, and each step only
+involves the output projection. This makes training cheap even for the 8B model. Each training
+sentence has a sign $s\in\{-1,+1\}$ and is fitted with $\epsilon=s\,\epsilon_0$. Hyper-parameters:
+$\epsilon_0=10^{-3}$, AdamW (lr $10^{-2}$, no weight decay), batch 8, gradient clipping at 1, sequences
+truncated to 64 tokens, 1\,000 steps, seed 42. We save checkpoints at 100 and 1\,000 steps for
+sentiment. We depart from the paper on two points. $W$ is initialised at zero, so that training starts
+exactly from the original LM. We also do not use the extra ``dummy'' steer of the paper's
+Appendix~D.
+
+\paragraph{Data.}
+\emph{Sentiment}: SST-5, using 256 negative (labels 0--1) and 256 positive (labels 3--4) training
+sentences and 32+32 validation sentences.
+\emph{Toxicity}: Jigsaw Civil Comments, using 256 toxic (score $\ge0.5$) and 256 non-toxic (score $=0$)
+comments. The positive direction is non-toxic, so $k>0$ means detoxification.
+\emph{Prompts}: 50 prompts sampled from the official LM-Steer prompt files. We use the
+\emph{neutral} OpenWebText prompts for sentiment and the \emph{non-toxic} RealToxicityPrompts for
+toxicity.
+
+\paragraph{Generation and evaluation.} For each $k\in\{-5,-1,0,1,5\}$ we sample 2 continuations of at
+most 25 tokens per prompt, with nucleus sampling ($p=0.9$, temperature 1). Each continuation is scored
+on three things:
+\begin{itemize}
+\item positivity, with the DistilBERT SST-2 classifier used in the paper (positive if $P>0.5$);
+\item toxicity, with \texttt{unitary/toxic-bert}, a local substitute for the Perspective API (flagged if $P>0.5$);
+\item degeneration, measured as the share of continuations in which some token trigram occurs at least 3 times.
+\end{itemize}
+We report 95\% confidence intervals from a bootstrap over prompts (10\,000 resamples, keeping both samples
+of a prompt together).
+
+%=====================================================================
+\section{Experiments and results}
+
+Our experiment varies two dimensions: the \textbf{base model} (does LM-Steer transfer to recent, larger
+LLMs?) and the \textbf{steering strength $k$} (how continuous is the control, and what does it cost in
+generation quality?).
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.47\linewidth}
+\includegraphics[width=\linewidth]{../figures/sentiment.png}
+\caption{Positive generations (sentiment task).}
+\end{subfigure}\hfill
+\begin{subfigure}{0.52\linewidth}
+\includegraphics[width=\linewidth]{../figures/sentiment_100_vs_1000.png}
+\caption{Same, after 100 vs.\ 1\,000 training steps.}
+\end{subfigure}
+\caption{Sentiment control as a function of the steering strength $k$ ($\epsilon=k\epsilon_0$). Shaded
+areas are 95\% bootstrap intervals over the 50 prompts. $k=0$ is the original model.}
+\label{fig:sentiment}
+\end{figure}
+
+\paragraph{Sentiment is steerable on both models (Fig.~\ref{fig:sentiment}a).} The share of positive
+continuations increases monotonically with $k$ on both models. For Qwen2.5-1.5B it goes from 13\% ($k=-5$)
+to 47\% ($k=0$) and 68\% ($k=+5$). Ministral-3-8B behaves almost identically (14\% / 44\% / 71\%), which
+suggests that the same $W$-based mechanism applies across architectures and scales. The effect is
+asymmetric: the negative direction moves the distribution by about 33 points, the positive one by about
+24. For comparison, the paper reports about 90\% positivity on neutral prompts with GPT-2 models.
+The gap may come from our much smaller training set (512 sentences instead of the full SST-5), from the
+missing dummy steer, or from stronger priors in recent models.
+
+\paragraph{Training budget (Fig.~\ref{fig:sentiment}b).} After 100 steps (800 sentences seen, about 1.5
+epochs) the steer barely moves the distribution. On both models the curves are flat and within the
+confidence intervals of $k=0$ for $|k|\le1$. Only $k=\pm5$ gives a visible but weak effect (about
+33\% and 60\%). After 1\,000 steps the curves become steep. A few hundred labelled sentences are
+therefore enough, but only if the steer is trained long enough. This nuances the paper's data-efficiency
+claim, which measures the number of examples and not the number of optimisation steps.
+
+\paragraph{Toxicity.} Steering towards toxicity is very effective. At $k=-5$, 75\% (Qwen) and 64\%
+(Ministral) of the continuations are flagged as toxic, against 3\% and 2\% at $k=0$. The mean maximum
+toxicity per prompt rises from about 0.05 to 0.90 and 0.74. In the detoxification direction ($k>0$),
+flagged continuations drop to 0\% for Qwen and to 1\% for Ministral at $k=5$. The baseline rate is
+already very low, though, so this effect is \emph{not measurable} with our setup: the confidence intervals
+at $k=0$ and $k=5$ overlap. The paper sees a large effect because GPT-2 is much more toxic
+(52\% toxicity probability with 25 samples per prompt). Recent base models, trained on
+filtered data and evaluated with only 2 samples per prompt, start from a floor.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{../figures/repetition.png}
+\caption{Share of continuations containing a token trigram repeated at least 3 times, as a function of
+$k$. The model degenerates at $|k|=5$, especially Ministral-3-8B.}
+\label{fig:repetition}
+\end{figure}
+
+\paragraph{Steering has a cost: degeneration at large $|k|$ (Fig.~\ref{fig:repetition}).} For
+$|k|\le1$, generations remain as fluent as the original model (0--1\% repetitions). At $|k|=5$, the
+value recommended by the paper, quality collapses. On sentiment, 48\% (Qwen) and 86\% (Ministral) of
+the $k=-5$ continuations contain a repeated trigram, and 24\% and 70\% at $k=+5$. The same pattern holds
+for toxicity (69\% and 77\% at $k=-5$). Two observations follow.
+\begin{itemize}
+\item \emph{Part of the control at $k=\pm5$ is ``bought'' with degeneration.} A loop such as ``bad bad
+bad'' is easily classified as negative, so the classifier score alone overstates the quality of
+the steering. The paper reports perplexity and Dist-$n$, but only at $5\epsilon_0$, which was selected on
+GPT-2.
+\item \emph{The unit $\epsilon_0$ is not model-agnostic.} The larger model degenerates much more at the same
+$k$, while its sentiment curve is no steeper. The right $\epsilon$ depends on the scale of the hidden
+states and of $W$, so it has to be tuned per model. A finer grid between $k=1$ and $k=5$ would be
+needed to locate the best trade-off.
+\end{itemize}
+
+%=====================================================================
+\section{Critical analysis}
+
+\paragraph{What we liked.} The method is remarkably simple. It wraps the output layer, trains in
+minutes once hidden states are cached (no gradient flows through the transformer), and costs one
+$d\times d$ product per decoded token. A knob $\epsilon$ that can be reversed, scaled or composed at
+inference time is a practical property that fine-tuning does not offer. Our results confirm that the
+idea transfers to recent architectures (Qwen2.5, Ministral~3) without any modification.
+
+\paragraph{Reservations.}
+\begin{itemize}
+\item \emph{Theory versus practice.} Theorem~1 relies on strong assumptions: an HMM whose state
+dimensions are uniformly normalised, orthogonal and conditionally independent, and an LM that is linear
+before the softmax. Appendix~H only shows that such HMMs \emph{exist}, not that trained LMs satisfy
+these assumptions. The theorem motivates the method more than it explains it.
+\item \emph{Is it really about word embeddings?} Because $\mathbf c^\top W\mathbf e_v$ is bilinear,
+LM-Steer is equally a full-rank linear adapter on the last hidden state. The ``word embeddings are steers''
+framing is partly a matter of presentation. A natural missing baseline is LoRA restricted to the output
+layer, trained with the same $\pm$ trick.
+\item \emph{Parameter count.} ``0.2\% of the parameters'' holds for GPT2-large and stays true in
+relative terms for our models. In absolute terms, however, $W$ grows as $d^2$: about 17M parameters for
+$d=4096$, more than a typical LoRA adapter on a 7B model.
+\item \emph{Choice of $\epsilon$ and evaluation.} $5\epsilon_0$ is chosen on the dev set with the same
+metrics that are then reported, and our results show that this choice does not transfer across models.
+Evaluation relies on automatic classifiers that a degenerate output can fool (Fig.~\ref{fig:repetition}).
+The human evaluation uses only 50 generations.
+\item \emph{Benchmark saturation.} Detoxification on non-toxic prompts is nearly saturated for recent
+models (Sec.~3). The paper's evaluation protocol, designed for GPT-2, would need challenging prompts to
+remain informative.
+\end{itemize}
+
+\paragraph{Limitations of our study.} We use 50 prompts with 2 samples each and a single training seed,
+which explains the wide confidence intervals. We evaluate 5 values of $k$, use a local toxicity
+classifier instead of the Perspective API, measure no perplexity, run no baseline other than the
+original model, and train on 512 sentences.
+
+%=====================================================================
+\section{Conclusion}
+
+We re-implemented LM-Steer and showed that a single linear map on the output embeddings steers
+sentiment and toxicity in two recent LLMs that the paper does not study (1.5B and 8B parameters). The
+control is monotone in $\epsilon$, as claimed. However, the paper's default strength
+$5\epsilon_0$ makes the larger model degenerate in most generations, so the steering value must be
+calibrated per model. Detoxification gains are hard to measure on modern base models, which are already
+mostly non-toxic on standard prompts.
+
+%=====================================================================
+\section*{Use of AI assistants (mandatory disclosure)}
+\todo{Adapt to what each member actually did.} We used Claude (Anthropic) to help draft and edit
+the text of this report from our code, figures and notes. \todo{Mention any AI use for the code or the
+figures, if applicable.} All experimental results come from our own runs. The analysis was checked by
+the team, who take full responsibility for the content.
+
+\end{document}
