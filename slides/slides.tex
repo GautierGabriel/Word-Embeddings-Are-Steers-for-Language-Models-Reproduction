@@ -73,6 +73,76 @@
     \vfill
 \end{frame}
 
+\begin{frame}[c]{How does the model choose the next token?}
+    \begin{center}
+        \large “I thought the film was \ldots”\quad
+        \alert{\textit{great}}\quad or \quad\alert{\textit{dull}}?
+    \end{center}
+
+    The model scores each token \(v\) by matching its output embedding
+    \(\mathbf e_v\) to the prefix's hidden state \(\mathbf h\).
+    \[
+        \ell_v = \mathbf e_v^\top \mathbf h
+        \qquad
+        P_0(v\mid\mathbf h) = \operatorname{softmax}(\ell)_v .
+    \]
+    LM-Steer adjusts these logits to favor a chosen style.
+
+\end{frame}
+
+\begin{frame}[c]{One transformation steers all output embeddings}
+    \textbf{Theorem 1 (informal).} Under the paper's assumptions, a linear
+    transformation of the output embeddings can reproduce a change in style.
+
+    \medskip
+    Applying \(W\) to the hidden state is equivalent to using \(W^\top\)
+    on the embeddings.
+    \[
+        \mathbf h'=(I+\epsilon W)\mathbf h
+        \qquad\Longleftrightarrow\qquad
+        \mathbf e'_v=(I+\epsilon W^\top)\mathbf e_v .
+    \]
+    The correction \(\alert{\Delta\ell_v=\epsilon\,\mathbf e_v^\top W\mathbf h}\)
+    can change sign with the context.
+
+\end{frame}
+
+\begin{frame}[c]{Learning a sentiment steer from labeled reviews}
+    Freeze the language model and learn one matrix \(W\) from both labels.
+
+    \begin{center}
+        \begin{tabular}{@{}lll@{}}
+            \textbf{Review} & \textbf{Training example} & \textbf{Coefficient} \\
+            Positive (\(x^+\)) & “I thought the film was great.” & \(+\epsilon_0\) \\
+            Negative (\(x^-\)) & “I thought the film was dull.”  & \(-\epsilon_0\)
+        \end{tabular}
+    \end{center}
+
+    \textbf{Training objective for this pair}
+    \[
+        \max_W\ \big[
+            \log P_{+\epsilon_0 W}(x^+) + \log P_{-\epsilon_0 W}(x^-)
+        \big].
+    \]
+\end{frame}
+
+\begin{frame}[c]{Adjusting steering strength at generation time}
+    \textbf{One attribute.} Set \(\epsilon=k\epsilon_0\), with
+    \(\epsilon_0=10^{-3}\). At a fixed prefix, \(k=0\) turns steering off,
+    \(k=-1\) reverses the logit correction, and \(k=5\) scales it fivefold.
+
+    \medskip
+    \textbf{Two attributes.} Sentiment and toxicity corrections add before the softmax.
+    \[
+        \ell'_v = \ell_v
+          + \epsilon_1\,\mathbf e_v^\top W_1\mathbf h
+          + \epsilon_2\,\mathbf e_v^\top W_2\mathbf h .
+    \]
+    The two attributes can still interact in the generated text.
+
+\end{frame}
+
+
 \begin{frame}[t]{Research question: does LM-Steer generalize?}
     \centering
     \vfill
