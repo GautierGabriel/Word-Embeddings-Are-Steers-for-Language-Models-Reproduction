@@ -1,0 +1,170 @@
+\documentclass{beamer}
+\usetheme{metropolis}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{array}
+
+% Configuration des couleurs modernes
+\definecolor{myblue}{RGB}{173, 216, 230}
+\definecolor{mymagenta}{RGB}{238, 130, 238}
+\definecolor{mywhite}{RGB}{255, 255, 255}
+\definecolor{mygray}{RGB}{245, 245, 245}
+\definecolor{darkblue}{RGB}{25, 25, 112}
+\definecolor{darkviolet}{RGB}{148, 0, 211}
+\definecolor{goldenrod}{RGB}{218, 165, 32}
+
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\addtobeamertemplate{background canvas}{}{
+    \begin{tikzpicture}[remember picture, overlay]
+        \fill[mywhite] (current page.south west) rectangle (current page.north east);
+        \begin{scope}[blend mode=overlay]
+            \shade[inner color=myblue!60, outer color=mywhite]
+                (current page.south west) rectangle (current page.north east);
+            \shade[inner color=mymagenta!60, outer color=mywhite]
+                (current page.north east) rectangle (current page.south west);
+        \end{scope}
+    \end{tikzpicture}
+}
+
+\setbeamercolor{normal text}{fg=black}
+\setbeamercolor{frametitle}{bg=mywhite, fg=black}
+\setbeamercolor{title separator}{fg=mymagenta}
+\setbeamercolor{progress bar}{fg=myblue, bg=mymagenta}
+\setbeamercolor{block title}{bg=myblue, fg=black}
+\setbeamercolor{block body}{bg=mywhite, fg=black}
+\setbeamercolor{alerted text}{fg=darkviolet!70}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamerfont{title}{size=\large,series=\bfseries}
+\setbeamertemplate{author}{\vspace*{0.5em}\insertauthor\par\vspace*{0.25em}}
+\metroset{progressbar=frametitle,numbering=fraction}
+\metroset{titleformat frame=smallcaps}
+\graphicspath{{../figures/}}
+\makeatletter
+\setbeamertemplate{title page}{
+    \begin{minipage}[b][\textheight]{\textwidth}
+        \ifx\inserttitlegraphic\@empty\else\usebeamertemplate*{title graphic}\fi
+        \vfill
+        \ifx\inserttitle\@empty\else\usebeamertemplate*{title}\fi
+        \ifx\insertsubtitle\@empty\else\usebeamertemplate*{subtitle}\fi
+        \usebeamertemplate*{title separator}
+        \ifx\beamer@shortauthor\@empty\else\usebeamertemplate*{author}\fi
+        \ifx\insertdate\@empty\else\usebeamertemplate*{date}\fi
+        \ifx\insertinstitute\@empty\else\usebeamertemplate*{institute}\fi
+        \vfill
+        \vspace*{1mm}
+    \end{minipage}
+}
+\makeatother
+
+\title{Word Embeddings Are Steers\\for Language Models}
+\subtitle{Reproducing LM-Steer on recent open LLMs}
+\author[Gabriel Gautier et al.]{Gabriel Gautier \quad Tristan Beck\\Grégoire Le Corre \quad Théodore Labrande}
+\institute{M2 IASD --- LLM course project}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{frame}[t]{Paper overview}
+    \centering
+    \vfill
+    \large \textit{Placeholder: paper summary}
+    \vfill
+\end{frame}
+
+\begin{frame}[t]{Research question: does LM-Steer generalize?}
+    \centering
+    \vfill
+    \Large Does LM-Steer transfer to recent open language models
+    not studied in the paper?
+
+    \vspace{0.45cm}
+    \normalsize
+    We test whether it still controls sentiment and toxicity,
+    and whether the paper's steering scale remains useful.
+    \vfill
+\end{frame}
+
+\begin{frame}[t]{Evaluation: prompts, samples, and metrics}
+    \footnotesize
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Training and validation}
+                \begin{itemize}
+                    \setlength{\itemsep}{0.12cm}
+                    \item SST-5: labels 0--1 negative, 3--4 positive; neutral excluded.
+                    \item Jigsaw Civil Comments: $\geq0.5$ toxic, $0$ non-toxic.
+                    \item 256 examples/class for training; 32 for validation.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Generation and metrics}
+                \begin{itemize}
+                    \setlength{\itemsep}{0.12cm}
+                    \item 50 prompts/task: neutral OpenWebText (sentiment),
+                        non-toxic RealToxicityPrompts (toxicity).
+                    \item Two outputs per $k$, up to 25 tokens.
+                    \item DistilBERT and Toxic-BERT (local Perspective substitute);
+                        flag scores above 0.5.
+                    \item Repetition: any token trigram occurring at least three times.
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+    \vspace{0.05cm}
+    \centering
+    \scriptsize 95\% confidence intervals: 10,000 prompt-level bootstraps, paired by prompt.
+\end{frame}
+
+\begin{frame}[t]{One trainable map steers two frozen models}
+    \small
+    \centering
+    Frozen LM: $\mathbf{h}\mapsto\mathbf{h}'=(I+\epsilon W)\mathbf{h}
+    \mapsto\texttt{lm\_head}$\par\vspace{0.05cm}
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.48\textwidth}
+            \textbf{Models}\par\vspace{0.1cm}
+            Qwen2.5-1.5B: $d=1536$, 2.36M weights.\\
+            Ministral-3-8B: $d=4096$, 16.78M.\\
+            Frozen bfloat16 LMs; trainable $W$ in float32.
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \textbf{Training}\par\vspace{0.1cm}
+            Paper scale $\epsilon_0=10^{-3}$, learning rate $10^{-2}$,
+            1,000 steps.\\
+            Batch 8, max 64 tokens (paper example: 32/256) for 8B memory.\\
+            Gradient clip 1; $W$ starts at zero.
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{Sentiment steering transfers to both recent models}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{sentiment.png}
+\end{frame}
+
+\begin{frame}[t]{More training sharpens sentiment control}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{sentiment_100_vs_1000.png}
+\end{frame}
+
+\begin{frame}[t]{Toxicity induction work: detox starts near zero}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{toxicity.png}
+\end{frame}
+
+\begin{frame}[t]{At $|k|=5$, repetition undermines generation quality}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{repetition.png}
+\end{frame}
+
+\begin{frame}[t]{Discussion}
+    \centering
+    \vfill
+    \large \textit{Placeholder: discussion and limitations}
+    \vfill
+\end{frame}
+
+\end{document}

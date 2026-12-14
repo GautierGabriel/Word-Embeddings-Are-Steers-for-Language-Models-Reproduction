@@ -85,10 +85,11 @@ backbone's hidden states for the training set once, so each optimization step on
 projection. Each training sentence is assigned a sign $s\in\{-1,+1\}$ according to its target class
 and fitted with $\epsilon=s\,\epsilon_0$. To test transfer without retuning the core settings, we use
 the paper's $\epsilon_0=10^{-3}$, learning rate $10^{-2}$, and 1\,000 training steps. We use AdamW
-without weight decay, batches of 8, and sequences truncated to 64 tokens; the official examples use
-batches of 32 and sequences up to 256 tokens. The shorter sequences and smaller batches keep the
-experiments manageable on the larger model. We also clip the gradient norm at 1 to limit large
-updates. Unlike the paper, we initialize $W$ at zero so training starts from the original model.
+without weight decay, batches of 8, and sequences truncated to 64 tokens.  In order to keep the
+experiments manageable on the larger model, we use shorter sequences and smaller batches. The official examples use
+batches of 32 and sequences up to 256 tokens.We also clip the gradient norm at 1 to limit large
+updates.
+Unlike the paper, we initialize $W$ at zero so training starts from the original model.
 With 512 training examples, 1\,000 steps at batch size 8 correspond to about 16 passes through the data.
 
 We evaluate sentiment on SST-5 and toxicity on Jigsaw Civil Comments, using 256 training and 32
@@ -178,8 +179,7 @@ between $k=1$ and $k=5$ would be needed to locate the best trade-off.
 %=====================================================================
 \section{Discussion}
 
-We find the method remarkably simple. It wraps the output layer, trains in
-minutes once hidden states are cached (no gradient flows through the transformer), and costs one
+We find the method remarkably simple. It wraps the output layer, trains fast once hidden states are cached (no gradient flows through the transformer), and costs one
 $d\times d$ product per decoded token. A knob $\epsilon$ that can be reversed, scaled or composed at
 inference time is a practical property that fine-tuning does not offer. Our results confirm that the
 idea transfers to recent architectures (Qwen2.5, Ministral~3) without any modification.
