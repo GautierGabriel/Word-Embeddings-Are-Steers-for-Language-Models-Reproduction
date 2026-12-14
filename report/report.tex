@@ -10,7 +10,7 @@
 
 \title{\textbf{Word Embeddings Are Steers for Language Models}\\
 \large Reproducing LM-Steer (Han et al., ACL 2024) on recent open LLMs}
-\author{\todo{Names of the group members} \\ M2 IASD -- LLM course project}
+\author{Gabriel GAUTIER, Tristan BECK, Grégoire LE CORRE, Théodore LABRANDE\\ M2 IASD -- LLM course project}
 \date{December 2026}
 
 \begin{document}
@@ -33,9 +33,9 @@ for the larger model.
 
 \paragraph{Problem.} Controlling the \emph{style} of a pretrained LM (sentiment, toxicity, \dots)
 usually relies on one of three approaches. Fine-tuning, full or parameter-efficient like LoRA, is costly
-and gives a fixed behaviour. Classifier-guided decoding (PPLM, GeDi, DExperts, MuCoLa) is slow and
-depends on an external classifier. Prompting is not always reliable. The paper asks whether something
-much simpler suffices.
+and gives a fixed behaviour. Classifier-guided decoding (PPLM, GeDi) is slow and
+depends on an external classifier. Prompting is not always reliable. The paper asks if a simpler approach is possible: 
+can a single linear map on the output embeddings steer the LM?
 
 \paragraph{Key observation.} A causal LM computes
 $P(v\mid\mathbf c)\propto\exp(\mathbf c^\top\mathbf e_v)$, where $\mathbf c$ is the last hidden state
@@ -51,7 +51,7 @@ linear transformation of the output embedding space}.
 and keeps the LM frozen. $W$ is learned by maximum likelihood: positive texts are fitted by
 $P_{+\epsilon_0W}$ and negative texts by $P_{-\epsilon_0W}$, with $\epsilon_0=10^{-3}$. At inference
 the user picks $\epsilon=k\,\epsilon_0$. The sign of $k$ selects the polarity and $|k|$ the intensity;
-the paper uses $k=\pm5$. Since $\mathbf c^\top(I+\epsilon W)\mathbf e_v=(\mathbf c+\epsilon
+the article uses $k=\pm5$. Since $\mathbf c^\top(I+\epsilon W)\mathbf e_v=(\mathbf c+\epsilon
 W^\top\mathbf c)^\top\mathbf e_v$, the method is implemented as a transformation of the last hidden
 state just before the \texttt{lm\_head}.
 
@@ -193,9 +193,9 @@ idea transfers to recent architectures (Qwen2.5, Ministral~3) without any modifi
 \begin{itemize}
 \item \emph{Theory versus practice.} Theorem~1 relies on strong assumptions: an HMM whose state
 dimensions are uniformly normalised, orthogonal and conditionally independent, and an LM that is linear
-before the softmax. Appendix~H only shows that such HMMs \emph{exist}, not that trained LMs satisfy
-these assumptions. The theorem motivates the method more than it explains it.
-\item \emph{Is it really about word embeddings?} Because $\mathbf c^\top W\mathbf e_v$ is bilinear,
+before the softmax. Appendix~H only shows that such HMMs exist, not that trained LMs satisfy these
+assumptions. The theorem motivates the method more than it explains it.
+\item Is it really about word embeddings? Because $\mathbf c^\top W\mathbf e_v$ is bilinear,
 LM-Steer is equally a full-rank linear adapter on the last hidden state. The ``word embeddings are steers''
 framing is partly a matter of presentation. A natural missing baseline is LoRA restricted to the output
 layer, trained with the same $\pm$ trick.
@@ -220,17 +220,15 @@ original model, and train on 512 sentences.
 \section{Conclusion}
 
 We re-implemented LM-Steer and showed that a single linear map on the output embeddings steers
-sentiment and toxicity in two recent LLMs that the paper does not study (1.5B and 8B parameters). The
-control is monotone in $\epsilon$, as claimed. However, the paper's default strength
+sentiment and toxicity in two recent LLMs that the paper does not study. The
+control is monotone in $\epsilon$, as the article claims. However, the paper's default strength
 $5\epsilon_0$ makes the larger model degenerate in most generations, so the steering value must be
 calibrated per model. Detoxification gains are hard to measure on modern base models, which are already
 mostly non-toxic on standard prompts.
 
 %=====================================================================
 \section*{Use of AI assistants (mandatory disclosure)}
-\todo{Adapt to what each member actually did.} We used Claude (Anthropic) to help draft and edit
-the text of this report from our code, figures and notes. \todo{Mention any AI use for the code or the
-figures, if applicable.} All experimental results come from our own runs. The analysis was checked by
-the team, who take full responsibility for the content.
+We used Claude to help review this report for clarity and formulas. 
+All experimental results come from our own runs and our own implementation.
 
 \end{document}
