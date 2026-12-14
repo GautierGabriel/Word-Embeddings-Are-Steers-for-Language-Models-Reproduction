@@ -69,5 +69,9 @@ if __name__ == "__main__":
     for task, steps in CHECKPOINTS.items():
         predict = classifier(task)
         for model in MODELS:
-            for step in steps:
-                score(RUNS / task / model, step, predict)
+            for suffix in ("", "_swb"):
+                folder = RUNS / task / f"{model}{suffix}"
+                if not folder.exists():
+                    continue
+                for step in steps:
+                    score(folder, step, predict)
