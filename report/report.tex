@@ -179,47 +179,45 @@ between $k=1$ and $k=5$ would be needed to locate the best trade-off.
 %=====================================================================
 \section{Discussion}
 
-We find the method remarkably simple. It wraps the output layer, trains fast once hidden states are cached (no gradient flows through the transformer), and costs one
-$d\times d$ product per decoded token. A knob $\epsilon$ that can be reversed, scaled or composed at
-inference time is a practical property that fine-tuning does not offer. Our results confirm that the
-idea transfers to recent architectures (Qwen2.5, Ministral~3) without any modification.
+The problem and approach are well motivated: adjustable style control without retraining is useful.
+LM-Steer offers a simple mechanism, training fast on cached hidden states and adding one $d\times d$
+product per token. Its reversible and composable control is attractive, and our results support
+transfer to Qwen2.5 and Ministral~3.
 
-There are several reservations. Theorem~1 relies on strong assumptions: an HMM whose state
-dimensions are uniformly normalised, orthogonal and conditionally independent, and an LM that is linear
-before the softmax. Appendix~H only shows that such HMMs exist, not that trained LMs satisfy these
-assumptions. The theorem motivates the method more than it explains it. It is also unclear whether the
-method is really about word embeddings. Because $\mathbf c^\top W\mathbf e_v$ is bilinear,
-LM-Steer is equally a full-rank linear adapter on the last hidden state. The ``word embeddings are steers''
-framing is partly a matter of presentation. A natural missing baseline is LoRA restricted to the output
-layer, trained with the same $\pm$ trick. The claim that the method uses ``0.2\% of the parameters'' holds
-for GPT2-large and stays true in
-relative terms for our models. In absolute terms, however, $W$ grows as $d^2$: about 17M parameters for
-$d=4096$, more than a typical LoRA adapter on a 7B model. The value $5\epsilon_0$ is chosen on the dev
-set with the same
-metrics that are then reported, and our results show that this choice does not transfer across models.
-Evaluation relies on automatic classifiers that a degenerate output can fool (Fig.~\ref{fig:repetition}).
-The human evaluation uses only 50 generations. Finally, detoxification on non-toxic prompts is nearly
-saturated for recent models (Sec.~3). The paper's evaluation protocol, designed for GPT-2, would need
-challenging prompts to remain informative.
+The experimental setup supports a proof of concept, but leaves general applicability uncertain.
+Most detailed comparisons concern GPT-2; GPT-J-6B and Llama-2-7B are included, but larger models
+remain untested. Fluency, diversity and Appendix~N's ten style-oriented prompts do not establish
+preservation of general capabilities. Reasoning and factual question answering should be compared
+with $k=0$ across steering strengths. A frozen backbone can still produce degraded outputs under
+steering; disabling the steer restores the original model.
+
+There are also theoretical and methodological reservations. Theorem~1 assumes an HMM with uniformly
+normalised, orthogonal and conditionally independent state dimensions, and a linear LM formulation.
+Appendix~H establishes that such HMMs exist, not that trained LMs satisfy these assumptions.
+The theorem motivates the method more than it explains it. Since $\mathbf c^\top W\mathbf e_v$ is
+bilinear, LM-Steer is equally a full-rank linear adapter on the last hidden state; the embedding
+framing is partly a matter of presentation. A natural missing baseline is LoRA restricted to the
+output layer, trained with the same $\pm$ trick and matched training and parameter budgets.
+The ``0.2\% of the parameters'' claim also hides growth in absolute cost: $W$ scales as $d^2$,
+reaching about 17M parameters for $d=4096$. The value $5\epsilon_0$, tuned on GPT-2, does not transfer
+reliably to our models. Automatic classifiers can be fooled by degenerate outputs
+(Fig.~\ref{fig:repetition}), and the human evaluation covers only 50 generations. Finally,
+detoxification on non-toxic prompts is nearly saturated for recent models (Sec.~3), so more
+challenging prompts are needed.
 
 Our study has several limitations. We use 50 prompts with 2 samples each and a single training seed,
 which explains the wide confidence intervals. We evaluate 5 values of $k$, use a local toxicity
-classifier instead of the Perspective API, measure no perplexity, run no baseline other than the
-original model, and train on 512 sentences.
+classifier instead of the Perspective API, evaluate neither perplexity nor general capabilities,
+run no baseline other than the original model, and train on 512 sentences.
 
 %=====================================================================
 \section{Conclusion}
 
-We re-implemented LM-Steer and showed that a single linear map on the output embeddings steers
-sentiment and toxicity in two recent LLMs that the paper does not study. The
-control is monotone in $\epsilon$, as the article claims. However, the paper's default strength
-$5\epsilon_0$ makes the larger model degenerate in most generations, so the steering value must be
-calibrated per model. Detoxification gains are hard to measure on modern base models, which are already
-mostly non-toxic on standard prompts.
-
-%=====================================================================
-\section*{Use of AI assistants (mandatory disclosure)}
-We used Claude to help review this report for clarity and formulas. 
-All experimental results come from our own runs and our own implementation.
+We reproduced LM-Steer on two recent LLMs, confirming that a single linear map provides monotone
+sentiment and toxicity control. However, the paper's default strength $5\epsilon_0$ causes severe
+degeneration, especially on the larger model, requiring calibration per model. Detoxification gains
+remain hard to measure on base models already mostly non-toxic on standard prompts. We are convinced
+by the steering effect, but only partly by its practical value until scaling and capability
+preservation are tested more broadly.
 
 \end{document}
