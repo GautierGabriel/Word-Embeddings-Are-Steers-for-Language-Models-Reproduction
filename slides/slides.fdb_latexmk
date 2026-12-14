@@ -1,10 +1,10 @@
 # Fdb version 4
-["pdflatex"] 1797285025.02127 "/home/gabriel/ownCloud/travail/M2/LLM/project/Word-Embeddings-Are-Steers-for-Language-Models-Reproduction/slides/slides.tex" "slides.pdf" "slides" 1797285028.64264 0
+["pdflatex"] 1797286448.29618 "/home/gabriel/ownCloud/travail/M2/LLM/project/Word-Embeddings-Are-Steers-for-Language-Models-Reproduction/slides/slides.tex" "slides.pdf" "slides" 1797286451.40271 0
   "../figures/repetition.png" 1797269247.21601 229989 475da4f351603574c6cabde177fb325a ""
   "../figures/sentiment.png" 1797269247.21701 140750 672dd6565359ac2a4956afe9aa180b9f ""
   "../figures/sentiment_100_vs_1000.png" 1797269247.21901 193147 954ba6b50e61c5b36d0de13a0828e7cd ""
   "../figures/toxicity.png" 1797269247.22001 215636 95f64ad543ff6a7083ad17e04aa5a191 ""
-  "/home/gabriel/ownCloud/travail/M2/LLM/project/Word-Embeddings-Are-Steers-for-Language-Models-Reproduction/slides/slides.tex" 1797285020.56573 6383 7430e904c93a210eb3bae12605716698 ""
+  "/home/gabriel/ownCloud/travail/M2/LLM/project/Word-Embeddings-Are-Steers-for-Language-Models-Reproduction/slides/slides.tex" 1797286444.75132 7718 133c07bdf835ed6622439d13e7f0ae4c ""
   "/usr/share/texlive/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc" 1136849721 2900 1537cc8184ad1792082cd229ecc269f4 ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/jknappen/ec/tcss0900.tfm" 1136768653 1536 ba0169ee8bc017972775b933313cbbb0 ""
@@ -238,10 +238,10 @@
   "/usr/share/texlive/texmf-dist/web2c/texmf.cnf" 1795478400 43785 66587115382950aca692b5f6e3c2fb74 ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1796649823 4892081 e9df612c8e44ef951113cdcf7d80ae75 ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1796586481 3520827 7bb6f2f7e7f829eebd9d4d656ec73839 ""
-  "slides.aux" 1797285028.39097 2097 61678f92796e6d5841977878461b3cad "pdflatex"
-  "slides.nav" 1797285028.39397 1108 c41729a9fe5f113cf01f0ff96714837e "pdflatex"
-  "slides.out" 1797285026.55533 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
-  "slides.tex" 1797285020.56573 6383 7430e904c93a210eb3bae12605716698 ""
+  "slides.aux" 1797286451.1557 2265 841b87946dfd87e9a0e23276e9f4a90d "pdflatex"
+  "slides.nav" 1797286451.15636 1202 1d50c3857c7a64ab3c9b4eb4b26f9a97 "pdflatex"
+  "slides.out" 1797286449.47435 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
+  "slides.tex" 1797286444.75132 7718 133c07bdf835ed6622439d13e7f0ae4c ""
   (generated)
   "slides.aux"
   "slides.fls"

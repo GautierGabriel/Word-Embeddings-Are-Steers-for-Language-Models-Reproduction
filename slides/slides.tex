@@ -1,4 +1,4 @@
-\documentclass{beamer}
+\documentclass[aspectratio=169]{beamer}
 \usetheme{metropolis}
 \usepackage{subcaption}
 \usepackage{booktabs}
@@ -86,78 +86,102 @@
     \vfill
 \end{frame}
 
-\begin{frame}[t]{Evaluation: prompts, samples, and metrics}
+\begin{frame}[t]{Two datasets capture sentiment and toxicity}
     \footnotesize
     \begin{columns}[T,onlytextwidth]
         \begin{column}{0.49\textwidth}
-            \begin{block}{Training and validation}
+            \begin{block}{Training data}
                 \begin{itemize}
                     \setlength{\itemsep}{0.12cm}
-                    \item SST-5: labels 0--1 negative, 3--4 positive; neutral excluded.
-                    \item Jigsaw Civil Comments: $\geq0.5$ toxic, $0$ non-toxic.
+                    \item SST-5: movie-review sentiment, five labels.
+                        We use 0--1 as negative and 3--4 as positive; neutral excluded.
+                    \item Jigsaw Civil Comments: online comments with toxicity scores.
+                        $\geq0.5$ toxic; $0$ non-toxic.
                     \item 256 examples/class for training; 32 for validation.
                 \end{itemize}
             \end{block}
         \end{column}
         \begin{column}{0.49\textwidth}
-            \begin{block}{Generation and metrics}
+            \begin{block}{Test prompts and generations}
                 \begin{itemize}
                     \setlength{\itemsep}{0.12cm}
-                    \item 50 prompts/task: neutral OpenWebText (sentiment),
-                        non-toxic RealToxicityPrompts (toxicity).
-                    \item Two outputs per $k$, up to 25 tokens.
-                    \item DistilBERT and Toxic-BERT (local Perspective substitute);
-                        flag scores above 0.5.
-                    \item Repetition: any token trigram occurring at least three times.
+                    \item 50 prompts/task: neutral OpenWebText for sentiment;
+                        non-toxic RealToxicityPrompts for toxicity.
+                    \item Two continuations per prompt at each
+                        $k\in\{-5,-1,0,1,5\}$; up to 25 tokens.
                 \end{itemize}
             \end{block}
         \end{column}
     \end{columns}
-    \vspace{0.05cm}
     \centering
-    \scriptsize 95\% confidence intervals: 10,000 prompt-level bootstraps, paired by prompt.
+    \scriptsize Balanced subsets and fixed prompts keep the comparison focused on steering strength.
 \end{frame}
 
-\begin{frame}[t]{One trainable map steers two frozen models}
+\begin{frame}[t]{Test transfer on larger, more recent models}
     \small
     \centering
     Frozen LM: $\mathbf{h}\mapsto\mathbf{h}'=(I+\epsilon W)\mathbf{h}
     \mapsto\texttt{lm\_head}$\par\vspace{0.05cm}
     \begin{columns}[T,onlytextwidth]
         \begin{column}{0.48\textwidth}
-            \textbf{Models}\par\vspace{0.1cm}
-            Qwen2.5-1.5B: $d=1536$, 2.36M weights.\\
-            Ministral-3-8B: $d=4096$, 16.78M.\\
+            \textbf{Larger, recent base LMs}\par\vspace{0.1cm}
+            Qwen2.5-1.5B and Ministral-3-8B.\\
             Frozen bfloat16 LMs; trainable $W$ in float32.
         \end{column}
         \begin{column}{0.48\textwidth}
-            \textbf{Training}\par\vspace{0.1cm}
-            Paper scale $\epsilon_0=10^{-3}$, learning rate $10^{-2}$,
-            1,000 steps.\\
-            Batch 8, max 64 tokens (paper example: 32/256) for 8B memory.\\
-            Gradient clip 1; $W$ starts at zero.
+            \textbf{Why these settings?}\par\vspace{0.1cm}
+            Paper scale $\epsilon_0=10^{-3}$: test transfer without retuning.\\
+            Batch 8, max 64 tokens (paper: 32/256): fit larger models in memory.
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}[t]{What do the evaluation metrics measure?}
+    \small
+    \begin{columns}[T,onlytextwidth]
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Style control}
+                \textbf{Sentiment:} DistilBERT SST-2 positive probability
+                $>0.5$: report the share classified as positive.\\[0.2cm]
+                \textbf{Toxicity:} Toxic-BERT score $>0.5$: share flagged toxic
+                (local substitute for Perspective API).
+            \end{block}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \begin{block}{Generation quality}
+                \textbf{Repeated trigram:} the same 3-token sequence appears at
+                least three times; proxy for looping/degeneration.\\[0.2cm]
+                \textbf{Uncertainty:} 95\% CI from 10,000 prompt bootstraps;
+                the two outputs per prompt stay paired.
+            \end{block}
         \end{column}
     \end{columns}
 \end{frame}
 
 \begin{frame}[t]{Sentiment steering transfers to both recent models}
     \centering
-    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{sentiment.png}
+    \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{sentiment.png}\\[-0.05cm]
+    \small Positive generations ($k=-5\rightarrow+5$): Qwen 13\% $\rightarrow$ 68\%;
+    Ministral 14\% $\rightarrow$ 71\%.
 \end{frame}
 
 \begin{frame}[t]{More training sharpens sentiment control}
     \centering
-    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{sentiment_100_vs_1000.png}
+    \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{sentiment_100_vs_1000.png}\\[-0.05cm]
+    \small At $k=-5$: 33\% $\rightarrow$ 13\% (Qwen), 34\% $\rightarrow$ 14\% (Ministral),
+    from 100 to 1,000 steps.
 \end{frame}
 
-\begin{frame}[t]{Toxicity induction work: detox starts near zero}
+\begin{frame}[t]{Toxicity induction works; detox starts near zero}
     \centering
-    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{toxicity.png}
+    \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{toxicity.png}\\[-0.05cm]
+    \small At $k=-5$, toxic flags: 75\% (Qwen), 64\% (Ministral); baseline: 3\% / 2\%.
 \end{frame}
 
 \begin{frame}[t]{At $|k|=5$, repetition undermines generation quality}
     \centering
-    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{repetition.png}
+    \includegraphics[width=\linewidth,height=0.73\textheight,keepaspectratio]{repetition.png}\\[-0.05cm]
+    \small Sentiment at $k=-5$: repeated trigrams in 48\% (Qwen) and 86\% (Ministral) of outputs.
 \end{frame}
 
 \begin{frame}[t]{Discussion}
